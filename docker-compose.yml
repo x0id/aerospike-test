@@ -1,0 +1,49 @@
+services:
+  aerospike-node-1:
+    image: aerospike/aerospike-server:latest
+    container_name: aerospike-node-1
+    ports:
+      - "3000:3000"
+      - "3001:3001"
+      - "3002:3002"
+    volumes:
+      - ./aerospike-node-1.conf:/opt/aerospike/etc/aerospike.conf
+    command: ["--config-file", "/opt/aerospike/etc/aerospike.conf"]
+    networks:
+      aerospike-net:
+        ipv4_address: 172.20.0.2
+
+  aerospike-node-2:
+    image: aerospike/aerospike-server:latest
+    container_name: aerospike-node-2
+    ports:
+      - "3010:3000"
+      - "3011:3001"
+      - "3012:3002"
+    volumes:
+      - ./aerospike-node-2.conf:/opt/aerospike/etc/aerospike.conf
+    command: ["--config-file", "/opt/aerospike/etc/aerospike.conf"]
+    networks:
+      aerospike-net:
+        ipv4_address: 172.20.0.3
+
+  aerospike-node-3:
+    image: aerospike/aerospike-server:latest
+    container_name: aerospike-node-3
+    ports:
+      - "3020:3000"
+      - "3021:3001"
+      - "3022:3002"
+    volumes:
+      - ./aerospike-node-3.conf:/opt/aerospike/etc/aerospike.conf
+    command: ["--config-file", "/opt/aerospike/etc/aerospike.conf"]
+    networks:
+      aerospike-net:
+        ipv4_address: 172.20.0.4
+
+networks:
+  aerospike-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
