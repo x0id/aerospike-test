@@ -229,11 +229,81 @@ static void test_cluster_partial(test_context* ctx)
 }
 
 // ---------------------------------------------------------------------------
-// Test 3: Whole cluster up
+// Test 3: fail_if_not_connected=true with 1 of 3 nodes up
+// ---------------------------------------------------------------------------
+static void test_strict_one_node(test_context* ctx)
+{
+	print_header("TEST 3: fail_if_not_connected=true, 1 of 3 nodes up");
+	printf("\n  Stop all, then start only node 1:\n");
+	printf("    docker compose stop\n");
+	printf("    docker compose start aerospike-node-1\n\n");
+	printf("  Press ENTER when ready...");
+	getchar();
+
+	as_error err;
+	aerospike* as = create_client(&err, true);
+
+	printf("\n  --- Attempting connect (fail_if_not_connected=true) ---\n");
+	as_status status = aerospike_connect(as, &err);
+	printf("    aerospike_connect: status=%d (%s)\n", err.code, err.message);
+	print_result(ctx, "connect fails with 1 of 3 nodes (strict mode)",
+		status != AEROSPIKE_OK);
+
+	if (status == AEROSPIKE_OK) {
+		uint32_t size = get_cluster_size(as);
+		printf("    cluster size: %u\n", size);
+		aerospike_close(as, &err);
+	}
+
+	aerospike_destroy(as);
+}
+
+// ---------------------------------------------------------------------------
+// Test 4: fail_if_not_connected=true with 2 of 3 nodes up
+// ---------------------------------------------------------------------------
+static void test_strict_two_nodes(test_context* ctx)
+{
+	print_header("TEST 4: fail_if_not_connected=true, 2 of 3 nodes up");
+	printf("\n  Keep node 1 running, start node 2, keep node 3 down:\n");
+	printf("    docker compose start aerospike-node-2\n\n");
+	printf("  Press ENTER when ready...");
+	getchar();
+
+	as_error err;
+	aerospike* as = create_client(&err, true);
+
+	printf("\n  --- Attempting connect (fail_if_not_connected=true) ---\n");
+	as_status status = aerospike_connect(as, &err);
+	printf("    aerospike_connect: status=%d (%s)\n", err.code, err.message);
+
+	// fail_if_not_connected only rejects when nodes->size == 1 and peers
+	// are unreachable. With 2 reachable nodes the check passes, so connect
+	// succeeds despite node 3 being down.
+	print_result(ctx, "connect succeeds with 2 of 3 nodes (strict mode)",
+		status == AEROSPIKE_OK);
+
+	if (status == AEROSPIKE_OK) {
+		uint32_t size = get_cluster_size(as);
+		printf("    cluster size: %u\n", size);
+		print_result(ctx, "cluster sees 2 nodes", size == 2);
+
+		printf("\n  --- Write/read with 2 of 3 nodes ---\n");
+		int w = try_write(as, "key-strict-2of3", 300);
+		if (w) try_read(as, "key-strict-2of3", NULL);
+		print_result(ctx, "write/read succeed with 2 of 3 nodes", w);
+
+		aerospike_close(as, &err);
+	}
+
+	aerospike_destroy(as);
+}
+
+// ---------------------------------------------------------------------------
+// Test 5: Whole cluster up
 // ---------------------------------------------------------------------------
 static void test_cluster_up(test_context* ctx)
 {
-	print_header("TEST 3: Whole cluster UP");
+	print_header("TEST 5: Whole cluster UP");
 	printf("\n  Start all nodes:\n");
 	printf("    docker compose start\n\n");
 	printf("  Press ENTER when ready...");
@@ -312,6 +382,8 @@ int main(int argc, char* argv[])
 
 	test_cluster_down(&ctx);
 	test_cluster_partial(&ctx);
+	test_strict_one_node(&ctx);
+	test_strict_two_nodes(&ctx);
 	test_cluster_up(&ctx);
 
 	print_header("SUMMARY");
